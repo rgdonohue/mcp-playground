@@ -1,0 +1,2 @@
+# Sample data file for testing
+# This represents a simple input file for the workflow

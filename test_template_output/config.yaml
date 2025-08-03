@@ -1,0 +1,31 @@
+# MCP Playground Workflow Configuration
+workflow: test-workflow
+version: "1.0"
+description: "Basic geospatial analysis workflow"
+
+# Input data configuration
+inputs:
+  # Add your input files here
+  # Example:
+  # dem_path: "./data/elevation.tif"
+  # vector_path: "./data/boundaries.shp"
+
+# Processing parameters
+parameters:
+  # Add workflow-specific parameters here
+  # Example:
+  # buffer_distance: 100
+  # output_format: "geojson"
+
+# Output configuration
+outputs:
+  # Specify expected outputs
+  # Example:
+  # result: "./outputs/result.geojson"
+  # report: "./outputs/analysis_report.html"
+
+# AI model configuration
+ai:
+  model: "gpt-4"
+  temperature: 0.1
+  max_tokens: 2000

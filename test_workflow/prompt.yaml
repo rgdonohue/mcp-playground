@@ -1,0 +1,38 @@
+# AI Prompt Template for test-workflow
+
+system_prompt: |
+  You are a geospatial analysis expert. Help create processing workflows
+  using standard geospatial tools like GDAL, OGR, and Python libraries.
+  
+  Always provide safe, well-documented commands that can be executed
+  in a sandboxed environment.
+
+# Context injection variables
+context_injection:
+  - workflow_config: "{{ config }}"
+  - input_data: "{{ input_files }}"
+  - user_goal: "{{ user_description }}"
+
+# Safety constraints
+safety:
+  allowed_commands:
+    - gdal*
+    - ogr*
+    - python3
+  forbidden_patterns:
+    - "rm -rf"
+    - "sudo"
+    - "wget"
+    - "curl"
+
+# Expected output format
+output_format: |
+  Provide a step-by-step workflow as a JSON array:
+  [
+    {
+      "step": 1,
+      "description": "Load and validate input data",
+      "command": "gdalinfo input.tif",
+      "expected_output": "Raster information"
+    }
+  ]
