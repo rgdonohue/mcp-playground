@@ -1,0 +1,42 @@
+# Secure sandbox environment for executing AI-generated geospatial commands
+FROM ubuntu:22.04
+
+# Avoid interactive prompts during build
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install essential geospatial tools and Python
+RUN apt-get update && apt-get install -y \
+    gdal-bin \
+    python3 \
+    python3-pip \
+    python3-gdal \
+    proj-bin \
+    proj-data \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN groupadd -r sandbox && useradd -r -g sandbox -u 1000 sandbox
+
+# Set up application directory
+WORKDIR /app
+
+# Copy requirements and install Python dependencies
+COPY requirements.sandbox.txt .
+RUN pip3 install --no-cache-dir -r requirements.sandbox.txt
+
+# Copy sandbox execution code
+COPY sandbox/ ./sandbox/
+COPY mcp_playground/ ./mcp_playground/
+
+# Set up directories with proper permissions
+RUN mkdir -p /app/input /app/output /app/logs && \
+    chown -R sandbox:sandbox /app
+
+# Switch to non-root user
+USER sandbox
+
+# Security: Remove unnecessary tools and limit capabilities
+# (Additional hardening would be done in production)
+
+# Default command
+CMD ["python3", "-m", "sandbox.executor"]

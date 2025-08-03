@@ -1,0 +1,59 @@
+[tool.poetry]
+name = "mcp-playground"
+version = "0.1.0"
+description = "CLI and web interface for building, testing, and deploying modular agentic workflows for geospatial analysis"
+authors = ["Richard Donohue <richard@example.com>"]
+readme = "README.md"
+packages = [{include = "mcp_playground"}]
+
+[tool.poetry.dependencies]
+python = "^3.9"
+typer = "^0.9.0"
+pydantic = "^2.5.0"
+pyyaml = "^6.0.1"
+docker = "^7.0.0"
+openai = "^1.6.0"
+anthropic = "^0.8.0"
+httpx = "^0.26.0"
+rich = "^13.7.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.3"
+pytest-asyncio = "^0.21.1"
+black = "^23.12.0"
+mypy = "^1.8.0"
+ruff = "^0.1.8"
+pre-commit = "^3.6.0"
+
+[tool.poetry.group.test.dependencies]
+pytest-cov = "^4.1.0"
+pytest-mock = "^3.12.0"
+
+[tool.poetry.scripts]
+mcp-playground = "mcp_playground.cli.main:app"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.black]
+line-length = 88
+target-version = ['py39']
+
+[tool.mypy]
+python_version = "3.9"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py39"
+select = ["E", "F", "UP", "B", "SIM", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "--strict-markers --strict-config --cov=mcp_playground"

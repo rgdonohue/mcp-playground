@@ -1,0 +1,4 @@
+# Minimal requirements for sandboxed execution environment
+pydantic==2.5.2
+pyyaml==6.0.1
+psutil==5.9.6

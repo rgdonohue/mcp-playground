@@ -88,12 +88,36 @@ mcp-playground logs --workflow watershed-analysis
 This repository currently contains:
 - PRD.md - Comprehensive product requirements document (revised with extended timeline)
 - SDD.md - Software design document with technical architecture (revised with security focus)
-- .claude/settings.local.json - Claude permissions configuration
+- PLAN.md - Detailed 24-week implementation plan with validation-first approach
 - README.md - Project overview and getting started guide
+- .claude/settings.local.json - Claude permissions configuration
 
-No implementation code exists yet - this is in the planning phase with validation-first approach.
+**Current Phase:** Phase 0 - Validation & Prototyping (Weeks 1-4)
+**Status:** Beginning implementation with AI reliability testing and user validation
 
-## Security Considerations (Enhanced)
+No production code exists yet - starting with validation and prototyping.
+
+## Implementation Guidelines
+
+### Phase 0 Priorities (Current)
+1. **AI Reliability Testing:** Set up automated testing with multiple AI models
+2. **User Validation:** Conduct structured interviews with target users
+3. **Sandboxing Proof-of-Concept:** Validate Docker-based security approach
+4. **Minimal CLI Prototype:** Basic workflow initialization and execution
+
+### Development Commands
+```bash
+# Run AI reliability tests (when implemented)
+python -m tests.reliability
+
+# Start development environment (when implemented)
+docker-compose up -d
+
+# Run security tests (when implemented)
+python -m tests.security
+```
+
+### Security Considerations (Enhanced)
 
 - **Container-based sandboxing:** All AI-generated commands execute in isolated Docker containers
 - **Allowlist command validation:** Only pre-approved command patterns are executable
@@ -101,3 +125,9 @@ No implementation code exists yet - this is in the planning phase with validatio
 - **Comprehensive audit logging:** Complete command history with timestamps and results
 - **AI model safety:** Multiple fallback mechanisms and model switching support
 - **Resource limitations:** CPU, memory, and disk usage constraints in execution environment
+
+### Key Files to Create (Phase 0)
+- `tests/reliability/` - AI reliability testing framework
+- `prototypes/sandbox/` - Docker sandboxing proof-of-concept
+- `research/user_validation/` - User interview scripts and analysis
+- `mcp_playground/` - Basic CLI structure

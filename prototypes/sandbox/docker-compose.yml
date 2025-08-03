@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # Sandboxed execution environment for AI-generated commands
+  sandbox:
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    container_name: mcp-sandbox
+    # Security constraints
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    # Resource limitations
+    mem_limit: 2g
+    cpus: '1.0'
+    # Network isolation
+    network_mode: none
+    # File system constraints
+    volumes:
+      - ./input_data:/app/input:ro  # Read-only input data
+      - ./output_data:/app/output:rw  # Write access only to output
+      - ./logs:/app/logs:rw  # Logging directory
+    # Environment variables
+    environment:
+      - PYTHONPATH=/app
+      - EXECUTION_MODE=sandbox
+      - LOG_LEVEL=DEBUG
+    # User constraints (non-root)
+    user: "1000:1000"
+    # Working directory
+    working_dir: /app
+    # Command to run
+    command: ["python", "-m", "sandbox.executor"]
+
+  # Development environment for testing
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: mcp-dev
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock  # For container management
+    ports:
+      - "8000:8000"  # FastAPI dev server
+    environment:
+      - PYTHONPATH=/app
+      - EXECUTION_MODE=development
+      - LOG_LEVEL=DEBUG
+    working_dir: /app
+    command: ["python", "-m", "debugger.main"]
+
+volumes:
+  input_data:
+  output_data:
+  logs:
