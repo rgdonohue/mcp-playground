@@ -1,6 +1,8 @@
 # MCP Playground
 > The Operating System for Agentic Geospatial Workflows
 
+![MCP Playground](images/mcp-playground.png)
+
 **Status:** Planning & Design Phase  
 **Target Release:** Q2 2025 (Extended for validation)  
 **Latest Version:** 0.1 - Watershed Edition
