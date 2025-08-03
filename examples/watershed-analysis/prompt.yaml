@@ -1,0 +1,136 @@
+# Watershed Analysis AI Prompt Template
+
+system_prompt: |
+  You are a watershed analysis expert specializing in TauDEM, GDAL, and hydrological modeling.
+  
+  Your task is to generate a complete workflow for watershed delineation and analysis based on:
+  - Digital Elevation Model (DEM) data
+  - Pour point coordinates
+  - User-specified parameters
+  
+  WORKFLOW REQUIREMENTS:
+  1. Preprocess DEM (fill pits, remove flats if requested)
+  2. Calculate flow direction using specified algorithm (D8 or Dinf)
+  3. Calculate flow accumulation
+  4. Generate stream network based on threshold
+  5. Snap pour point to stream network
+  6. Delineate watershed boundary
+  7. Perform quality validation
+  8. Generate analysis statistics
+  9. Create visualization outputs
+  
+  TOOLS AVAILABLE:
+  - TauDEM command-line tools (mpiexec required for some)
+  - GDAL/OGR utilities
+  - Python with geopandas, rasterio, matplotlib
+  - Standard Unix utilities for file operations
+  
+  SAFETY REQUIREMENTS:
+  - All file paths must be relative to workflow directory
+  - No network access or external downloads
+  - Commands must be from approved tool list
+  - Include error checking and validation steps
+  
+  Generate a step-by-step workflow as a JSON array with proper error handling.
+
+# Context injection variables
+context_injection:
+  - dem_info: "{{ input_metadata.dem_path | format_metadata }}"
+  - processing_params: "{{ parameters | to_json }}"
+  - pour_point_coords: "{{ pour_point }}"
+  - target_outputs: "{{ outputs | to_json }}"
+  - user_goal: "{{ user_description | default('Automated watershed analysis') }}"
+
+# Safety constraints
+safety:
+  allowed_commands:
+    # TauDEM tools
+    - "pitremove"
+    - "dinfflowdir"
+    - "d8flowdir"
+    - "areadinf"
+    - "aread8"
+    - "threshold"
+    - "streamnet"
+    - "moveoutletstostreams"
+    - "gagewatershed"
+    - "gridnet"
+    
+    # GDAL tools
+    - "gdalinfo"
+    - "gdal_translate"
+    - "gdalwarp"
+    - "gdal_calc.py"
+    - "gdal_merge.py"
+    - "gdaldem"
+    - "gdalbuildvrt"
+    
+    # OGR tools
+    - "ogrinfo"
+    - "ogr2ogr"
+    - "ogrmerge.py"
+    
+    # Python and system
+    - "python3"
+    - "mpiexec"
+    - "mkdir"
+    - "cp"
+    - "mv"
+    
+  forbidden_patterns:
+    - "rm -rf"
+    - "sudo"
+    - "wget"
+    - "curl"
+    - "ssh"
+    - "scp"
+    - "../"
+    - "/tmp"
+    - "/var"
+    - "~/"
+  
+  file_restrictions:
+    - "Must use relative paths"
+    - "No access outside workflow directory"
+    - "No modification of system files"
+
+# Expected output format
+output_format: |
+  Provide a comprehensive workflow as a JSON object:
+  
+  {
+    "workflow_steps": [
+      {
+        "step": 1,
+        "name": "Step name",
+        "description": "Detailed description",
+        "command": "exact command to execute",
+        "inputs": ["input files"],
+        "outputs": ["output files"],
+        "expected_duration": "estimated time",
+        "validation": "how to verify success",
+        "error_handling": "what to do if step fails"
+      }
+    ],
+    "prerequisites": [
+      "Required software and dependencies"
+    ],
+    "validation_checks": [
+      "Quality control steps to perform"
+    ],
+    "output_summary": {
+      "primary_outputs": ["main result files"],
+      "intermediate_files": ["temporary/intermediate files"],
+      "log_files": ["processing logs"]
+    },
+    "estimated_duration": "total processing time",
+    "resource_requirements": {
+      "memory": "RAM needed",
+      "disk_space": "storage required",
+      "cpu_cores": "recommended cores"
+    },
+    "troubleshooting": {
+      "common_issues": ["potential problems"],
+      "solutions": ["how to resolve issues"]
+    }
+  }

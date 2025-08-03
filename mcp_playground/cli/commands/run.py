@@ -44,8 +44,21 @@ def workflow(
         
         validation_result = engine.validate_workflow(workflow)
         if not validation_result.is_valid:
-            console.print(f"❌ Validation failed: {validation_result.error}")
+            console.print(f"❌ Validation failed:")
+            for issue in validation_result.errors + validation_result.critical_issues:
+                console.print(f"  • {issue.message}")
+                if issue.suggestion:
+                    console.print(f"    💡 {issue.suggestion}")
             raise typer.Exit(1)
+        
+        # Show validation warnings
+        if validation_result.warnings:
+            console.print(f"⚠️  Validation warnings:")
+            for warning in validation_result.warnings:
+                console.print(f"  • {warning.message}")
+                if warning.suggestion:
+                    console.print(f"    💡 {warning.suggestion}")
+            console.print()
         
         # Confirm execution unless forced
         if not force and not dry_run:

@@ -1,0 +1,52 @@
+# Watershed Analysis Workflow Configuration
+workflow: watershed-analysis
+version: "1.0"
+description: "Complete watershed delineation and analysis using TauDEM and GDAL"
+
+# Input data configuration
+inputs:
+  dem_path: "./data/elevation.tif"
+  pour_point: [-108.5, 39.2]  # Longitude, Latitude
+  mask_path: "./data/study_area.shp"  # Optional boundary mask
+
+# Processing parameters
+parameters:
+  # Preprocessing
+  fill_pits: true
+  remove_flats: true
+  
+  # Flow analysis
+  flow_algorithm: "D8"  # D8 or Dinf
+  
+  # Stream network
+  min_area_sqkm: 1.0
+  stream_threshold: 1000  # cells
+  snap_distance: 30  # meters
+  
+  # Output options
+  target_crs: "EPSG:4326"
+  output_format: "geojson"
+  create_3d_visualization: true
+  
+  # Quality control
+  validate_topology: true
+  calculate_statistics: true
+
+# Output configuration
+outputs:
+  filled_dem: "./outputs/filled_dem.tif"
+  flow_direction: "./outputs/flow_direction.tif"
+  flow_accumulation: "./outputs/flow_accumulation.tif"
+  stream_network: "./outputs/streams.geojson"
+  watershed_boundary: "./outputs/watershed.geojson"
+  pour_point_snapped: "./outputs/pour_point_snapped.geojson"
+  analysis_report: "./outputs/watershed_report.html"
+  statistics: "./outputs/watershed_stats.json"
+  visualization: "./outputs/watershed_3d.html"
+
+# AI model configuration
+ai:
+  model: "gpt-4"
+  temperature: 0.1
+  max_tokens: 3000
+  backup_models: ["claude-3-sonnet", "gpt-3.5-turbo"]

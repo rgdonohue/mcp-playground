@@ -6,6 +6,8 @@ from typing import Dict, List, Optional, Any
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from mcp_playground.core.validation import WorkflowValidator, ValidationResult
+
 
 @dataclass
 class WorkflowStep:
@@ -17,12 +19,6 @@ class WorkflowStep:
     depends_on: List[str] = None
 
 
-@dataclass
-class ValidationResult:
-    """Result of workflow validation"""
-    is_valid: bool
-    error: Optional[str] = None
-    warnings: List[str] = None
 
 
 class WorkflowConfig(BaseModel):
@@ -74,6 +70,7 @@ class WorkflowEngine:
         self.workflow_path = Path(workflow_path)
         self.config_file = self.workflow_path / "config.yaml"
         self.prompt_file = self.workflow_path / "prompt.yaml"
+        self.validator = WorkflowValidator()
     
     def load_workflow(self, config_file: Optional[str] = None) -> Workflow:
         """Load a workflow from configuration files"""
@@ -118,49 +115,8 @@ class WorkflowEngine:
             raise ValueError(f"Configuration validation failed: {e}")
     
     def validate_workflow(self, workflow: Workflow) -> ValidationResult:
-        """Validate a workflow configuration"""
-        warnings = []
-        
-        try:
-            # Check input files exist
-            for input_name, input_path in workflow.inputs.items():
-                if isinstance(input_path, str) and input_path.startswith("./"):
-                    full_path = self.workflow_path / input_path[2:]
-                    if not full_path.exists():
-                        warnings.append(f"Input file not found: {input_path}")
-            
-            # Check output directory exists
-            output_dir = self.workflow_path / "outputs"
-            if not output_dir.exists():
-                output_dir.mkdir(parents=True, exist_ok=True)
-                warnings.append("Created missing outputs directory")
-            
-            # Check logs directory exists
-            logs_dir = self.workflow_path / "logs"
-            if not logs_dir.exists():
-                logs_dir.mkdir(parents=True, exist_ok=True)
-                warnings.append("Created missing logs directory")
-            
-            # Validate AI configuration
-            ai_config = workflow.config.ai
-            if "model" not in ai_config:
-                warnings.append("AI model not specified, using default")
-            
-            # Check for required safety settings
-            if not workflow.prompt.safety:
-                warnings.append("No safety constraints defined in prompt")
-            
-            return ValidationResult(
-                is_valid=True,
-                warnings=warnings
-            )
-            
-        except Exception as e:
-            return ValidationResult(
-                is_valid=False,
-                error=str(e),
-                warnings=warnings
-            )
+        """Validate a workflow configuration using comprehensive validator"""
+        return self.validator.validate_workflow(workflow, self.workflow_path)
     
     def get_workflow_metadata(self, workflow: Workflow) -> Dict[str, Any]:
         """Get metadata about input files and workflow context"""

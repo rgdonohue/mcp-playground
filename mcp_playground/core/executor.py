@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 
 from mcp_playground.core.workflow import Workflow, WorkflowStep
+from mcp_playground.core.prompt_engine import PromptEngine, PromptContext
 
 
 @dataclass
@@ -125,6 +126,9 @@ class SafeExecutor:
         # Ensure directories exist
         self.logs_dir.mkdir(exist_ok=True)
         self.outputs_dir.mkdir(exist_ok=True)
+        
+        # Initialize prompt engine
+        self.prompt_engine = PromptEngine(workflow_path)
     
     def execute_workflow(
         self,
@@ -226,6 +230,93 @@ class SafeExecutor:
                 outputs=[],
                 error=str(e)
             )
+    
+    def generate_ai_workflow(
+        self,
+        workflow: Workflow,
+        input_metadata: Dict[str, Any],
+        user_description: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Generate workflow steps using AI based on configuration and inputs"""
+        
+        execution_id = str(uuid.uuid4())[:8]
+        
+        # Create prompt context
+        context = PromptContext(
+            workflow_config=workflow.config.dict(),
+            input_metadata=input_metadata,
+            user_description=user_description,
+            timestamp=datetime.now().isoformat(),
+            execution_id=execution_id
+        )
+        
+        try:
+            # Generate prompt
+            generated_prompt = self.prompt_engine.generate_prompt(
+                workflow.prompt,
+                context
+            )
+            
+            # Log the generated prompt
+            prompt_log_file = self.logs_dir / f"prompt_{execution_id}.json"
+            with open(prompt_log_file, 'w') as f:
+                json.dump({
+                    "system_prompt": generated_prompt.system_prompt,
+                    "context_variables": generated_prompt.context_variables,
+                    "safety_constraints": generated_prompt.safety_constraints,
+                    "output_format": generated_prompt.output_format,
+                    "metadata": generated_prompt.metadata
+                }, f, indent=2)
+            
+            # For now, return a simulated AI response
+            # In a real implementation, this would call the AI model
+            ai_response = {
+                "workflow_steps": [
+                    {
+                        "step": 1,
+                        "description": "Validate input data",
+                        "command": "gdalinfo data/input.tif",
+                        "expected_output": "Raster metadata and projection info"
+                    },
+                    {
+                        "step": 2,
+                        "description": "Process raster data",
+                        "command": "gdalwarp -t_srs EPSG:4326 data/input.tif outputs/reprojected.tif",
+                        "expected_output": "Reprojected raster in WGS84"
+                    },
+                    {
+                        "step": 3,
+                        "description": "Generate statistics",
+                        "command": "gdalinfo -stats outputs/reprojected.tif",
+                        "expected_output": "Statistical summary of processed data"
+                    }
+                ],
+                "execution_notes": "Workflow generated based on raster processing requirements",
+                "estimated_duration": "5-10 minutes",
+                "safety_checks": "All commands validated against allowed list"
+            }
+            
+            # Save AI response
+            ai_log_file = self.logs_dir / f"ai_response_{execution_id}.json"
+            with open(ai_log_file, 'w') as f:
+                json.dump(ai_response, f, indent=2)
+            
+            return {
+                "success": True,
+                "execution_id": execution_id,
+                "generated_prompt": generated_prompt,
+                "ai_response": ai_response,
+                "prompt_log": str(prompt_log_file),
+                "response_log": str(ai_log_file)
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "execution_id": execution_id,
+                "error": str(e),
+                "error_type": type(e).__name__
+            }
     
     def execute_step(self, step: WorkflowStep) -> StepResult:
         """Execute a single workflow step"""
