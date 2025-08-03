@@ -6,10 +6,14 @@ from typing import List, Optional, Callable, Dict, Any
 import json
 import time
 import uuid
+import asyncio
 from datetime import datetime
 
 from mcp_playground.core.workflow import Workflow, WorkflowStep
 from mcp_playground.core.prompt_engine import PromptEngine, PromptContext
+from mcp_playground.ai.models import AIModelManager, ModelConfig, ModelType, MockAIModelManager
+from mcp_playground.ai.prompts import PromptManager, WorkflowType
+from mcp_playground.ai.parser import AIOutputParser
 
 
 @dataclass
@@ -118,7 +122,7 @@ class DryRunExecutor:
 class SafeExecutor:
     """Executes workflows safely using sandboxing"""
     
-    def __init__(self, workflow_path: Path):
+    def __init__(self, workflow_path: Path, ai_manager: Optional[AIModelManager] = None):
         self.workflow_path = Path(workflow_path)
         self.logs_dir = self.workflow_path / "logs"
         self.outputs_dir = self.workflow_path / "outputs"
@@ -127,7 +131,12 @@ class SafeExecutor:
         self.logs_dir.mkdir(exist_ok=True)
         self.outputs_dir.mkdir(exist_ok=True)
         
-        # Initialize prompt engine
+        # Initialize AI components
+        self.ai_manager = ai_manager or MockAIModelManager()
+        self.prompt_manager = PromptManager()
+        self.ai_parser = AIOutputParser()
+        
+        # Legacy prompt engine for backward compatibility
         self.prompt_engine = PromptEngine(workflow_path)
     
     def execute_workflow(
@@ -231,91 +240,165 @@ class SafeExecutor:
                 error=str(e)
             )
     
-    def generate_ai_workflow(
+    async def generate_ai_workflow(
         self,
         workflow: Workflow,
         input_metadata: Dict[str, Any],
-        user_description: Optional[str] = None
+        user_description: Optional[str] = None,
+        preferred_model: Optional[ModelType] = None
     ) -> Dict[str, Any]:
         """Generate workflow steps using AI based on configuration and inputs"""
         
         execution_id = str(uuid.uuid4())[:8]
-        
-        # Create prompt context
-        context = PromptContext(
-            workflow_config=workflow.config.dict(),
-            input_metadata=input_metadata,
-            user_description=user_description,
-            timestamp=datetime.now().isoformat(),
-            execution_id=execution_id
-        )
+        start_time = time.time()
         
         try:
-            # Generate prompt
-            generated_prompt = self.prompt_engine.generate_prompt(
-                workflow.prompt,
-                context
+            # Create prompt context
+            context = PromptContext(
+                workflow_config=workflow.config.dict(),
+                input_metadata=input_metadata,
+                user_description=user_description,
+                timestamp=datetime.now().isoformat(),
+                execution_id=execution_id
             )
             
-            # Log the generated prompt
+            # Generate production-ready prompts
+            workflow_prompt = self.prompt_manager.create_workflow_prompt(
+                workflow, context
+            )
+            
+            # Log the prompt generation
             prompt_log_file = self.logs_dir / f"prompt_{execution_id}.json"
             with open(prompt_log_file, 'w') as f:
                 json.dump({
-                    "system_prompt": generated_prompt.system_prompt,
-                    "context_variables": generated_prompt.context_variables,
-                    "safety_constraints": generated_prompt.safety_constraints,
-                    "output_format": generated_prompt.output_format,
-                    "metadata": generated_prompt.metadata
+                    "system_prompt": workflow_prompt.system_prompt,
+                    "user_prompt": workflow_prompt.user_prompt,
+                    "safety_constraints": workflow_prompt.safety_constraints,
+                    "validation_schema": workflow_prompt.validation_schema,
+                    "few_shot_examples": workflow_prompt.few_shot_examples,
+                    "generation_metadata": {
+                        "execution_id": execution_id,
+                        "timestamp": datetime.now().isoformat(),
+                        "workflow_name": workflow.name
+                    }
                 }, f, indent=2)
             
-            # For now, return a simulated AI response
-            # In a real implementation, this would call the AI model
-            ai_response = {
-                "workflow_steps": [
-                    {
-                        "step": 1,
-                        "description": "Validate input data",
-                        "command": "gdalinfo data/input.tif",
-                        "expected_output": "Raster metadata and projection info"
-                    },
-                    {
-                        "step": 2,
-                        "description": "Process raster data",
-                        "command": "gdalwarp -t_srs EPSG:4326 data/input.tif outputs/reprojected.tif",
-                        "expected_output": "Reprojected raster in WGS84"
-                    },
-                    {
-                        "step": 3,
-                        "description": "Generate statistics",
-                        "command": "gdalinfo -stats outputs/reprojected.tif",
-                        "expected_output": "Statistical summary of processed data"
-                    }
-                ],
-                "execution_notes": "Workflow generated based on raster processing requirements",
-                "estimated_duration": "5-10 minutes",
-                "safety_checks": "All commands validated against allowed list"
-            }
+            # Call AI model to generate workflow
+            ai_response = await self.ai_manager.generate_workflow(
+                system_prompt=workflow_prompt.system_prompt,
+                user_prompt=workflow_prompt.user_prompt,
+                preferred_model=preferred_model
+            )
             
-            # Save AI response
+            generation_time = time.time() - start_time
+            
+            if not ai_response.success:
+                return {
+                    "success": False,
+                    "execution_id": execution_id,
+                    "error": ai_response.error,
+                    "generation_time": generation_time,
+                    "model_used": ai_response.model_used
+                }
+            
+            # Parse and validate AI output
+            parse_result = self.ai_parser.parse_workflow(
+                ai_response.content,
+                schema=workflow_prompt.validation_schema
+            )
+            
+            if not parse_result.success:
+                return {
+                    "success": False,
+                    "execution_id": execution_id,
+                    "error": f"Failed to parse AI output: {parse_result.parsing_errors}",
+                    "generation_time": generation_time,
+                    "model_used": ai_response.model_used,
+                    "raw_ai_output": ai_response.content
+                }
+            
+            # Repair workflow if needed
+            if parse_result.validation_result and not parse_result.validation_result.is_valid:
+                parsed_workflow = self.ai_parser.repair_workflow(parse_result.parsed_workflow)
+            else:
+                parsed_workflow = parse_result.parsed_workflow
+            
+            # Save complete AI interaction
             ai_log_file = self.logs_dir / f"ai_response_{execution_id}.json"
             with open(ai_log_file, 'w') as f:
-                json.dump(ai_response, f, indent=2)
+                json.dump({
+                    "ai_response": {
+                        "success": ai_response.success,
+                        "content": ai_response.content,
+                        "model_used": ai_response.model_used,
+                        "tokens_used": ai_response.tokens_used,
+                        "cost_estimate": ai_response.cost_estimate,
+                        "generation_time": ai_response.generation_time
+                    },
+                    "parsing_result": {
+                        "success": parse_result.success,
+                        "extraction_method": parse_result.extraction_method,
+                        "parsing_errors": parse_result.parsing_errors,
+                        "validation_score": parse_result.validation_result.score if parse_result.validation_result else None
+                    },
+                    "parsed_workflow": {
+                        "step_count": parsed_workflow.step_count,
+                        "estimated_duration": parsed_workflow.estimated_duration,
+                        "resource_requirements": parsed_workflow.resource_requirements,
+                        "workflow_steps": parsed_workflow.workflow_steps
+                    },
+                    "metadata": {
+                        "execution_id": execution_id,
+                        "generation_time": generation_time,
+                        "timestamp": datetime.now().isoformat()
+                    }
+                }, f, indent=2)
+            
+            # Create workflow summary
+            workflow_summary = self.ai_parser.format_workflow_summary(parsed_workflow)
+            summary_file = self.logs_dir / f"workflow_summary_{execution_id}.md"
+            with open(summary_file, 'w') as f:
+                f.write(workflow_summary)
             
             return {
                 "success": True,
                 "execution_id": execution_id,
-                "generated_prompt": generated_prompt,
-                "ai_response": ai_response,
-                "prompt_log": str(prompt_log_file),
-                "response_log": str(ai_log_file)
+                "parsed_workflow": parsed_workflow,
+                "ai_response_metadata": {
+                    "model_used": ai_response.model_used,
+                    "tokens_used": ai_response.tokens_used,
+                    "cost_estimate": ai_response.cost_estimate,
+                    "generation_time": generation_time
+                },
+                "validation_result": parse_result.validation_result,
+                "logs": {
+                    "prompt_log": str(prompt_log_file),
+                    "response_log": str(ai_log_file),
+                    "summary_file": str(summary_file)
+                }
             }
             
         except Exception as e:
+            generation_time = time.time() - start_time
+            
+            # Log error
+            error_log_file = self.logs_dir / f"ai_error_{execution_id}.json"
+            with open(error_log_file, 'w') as f:
+                json.dump({
+                    "error": str(e),
+                    "error_type": type(e).__name__,
+                    "execution_id": execution_id,
+                    "generation_time": generation_time,
+                    "timestamp": datetime.now().isoformat()
+                }, f, indent=2)
+            
             return {
                 "success": False,
                 "execution_id": execution_id,
                 "error": str(e),
-                "error_type": type(e).__name__
+                "error_type": type(e).__name__,
+                "generation_time": generation_time,
+                "error_log": str(error_log_file)
             }
     
     def execute_step(self, step: WorkflowStep) -> StepResult:

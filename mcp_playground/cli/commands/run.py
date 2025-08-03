@@ -9,6 +9,7 @@ from rich.progress import Progress, BarColumn, TextColumn, TimeElapsedColumn
 
 from mcp_playground.core.workflow import WorkflowEngine
 from mcp_playground.core.executor import SafeExecutor
+from mcp_playground.ai.config import create_default_ai_manager
 
 app = typer.Typer()
 console = Console()
@@ -70,8 +71,9 @@ def workflow(
                 console.print("❌ Cancelled")
                 raise typer.Exit(0)
         
-        # Execute workflow
-        executor = SafeExecutor(workflow_path)
+        # Execute workflow with AI integration
+        ai_manager = create_default_ai_manager()
+        executor = SafeExecutor(workflow_path, ai_manager=ai_manager)
         
         with Progress(
             TextColumn("[progress.description]"),

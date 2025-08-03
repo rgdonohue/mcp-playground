@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.table import Table
 
 from mcp_playground import __version__
-from mcp_playground.cli.commands import init, test, run, logs, status, validate
+from mcp_playground.cli.commands import init, test, run, logs, status, validate, ai
 
 # Create the main Typer app
 app = typer.Typer(
@@ -32,6 +32,7 @@ app.add_typer(run.app, name="run", help="Execute workflows")
 app.add_typer(logs.app, name="logs", help="View execution logs")
 app.add_typer(status.app, name="status", help="Check workflow status")
 app.add_typer(validate.app, name="validate", help="Validate workflow configurations")
+app.add_typer(ai.app, name="ai", help="AI integration and testing")
 
 
 @app.callback()
